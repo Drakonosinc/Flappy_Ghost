@@ -24,6 +24,13 @@ class VisualsMenu(BaseMenu):
         self.screen.blit(self.interface.font3.render("Visuals", True, "orange"),(35,self.HEIGHT/2-250))
         self.execute_buttons(*self.buttons.values())
     def _items_visuals(self):
-        self.screen.blit(self.interface.flappy_ghost,(self.interface.players[0].rect.x-30,self.interface.players[0].rect.y+50))
-        self.screen.blit(self.interface.tubes[0].tube_image,(self.WIDTH/2-50,self.HEIGHT/2))
-        self.screen.blit(self.interface.tubes_invert[0].tube_image,(self.WIDTH/2+180,0))
+        dt = getattr(self.interface, "time_delta", 1.0 / 60.0)
+        self.interface.ghost_preview_animator.update(dt)
+        self.interface.tube_animator.update(dt)
+        self.interface.tube_invert_animator.update(dt)
+        ghost_frame = self.interface.ghost_preview_animator.get_frame() or self.interface.flappy_ghost
+        tube_frame = self.interface.tube_animator.get_frame() or self.interface.tubes[0].tube_image
+        tube_inv_frame = self.interface.tube_invert_animator.get_frame() or self.interface.tubes_invert[0].tube_image
+        self.screen.blit(ghost_frame, (self.interface.players[0].rect.x - 36, self.interface.players[0].rect.y + 44))
+        self.screen.blit(tube_frame, (self.WIDTH / 2 - 54, self.HEIGHT / 2 - 4))
+        self.screen.blit(tube_inv_frame, (self.WIDTH / 2 + 176, -4))

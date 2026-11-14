@@ -18,14 +18,14 @@ class KeysMenu(BaseMenu):
         self.key_name=key_name
         self.button_key=button
         for k in self.utils_keys.keys():self.utils_keys[k]=False if k!=self.key else not self.utils_keys[self.key]
-        self.check_item(self.utils_keys,self.SKYBLUE,self.WHITE,"color",**{"key_jump":self.space_button})
+        self.check_item(self.utils_keys,self.interface.SKYBLUE,self.interface.WHITE,"color",**{"key_jump":self.buttons_keys["space_button"]})
     def event_keys(self,event):
         if self.key!=None and (self.utils_keys[self.key] and event.type==KEYDOWN):
             self.config.config_keys[self.key]=event.key
-            self.config.config_keys[self.key_name]=event.unicode.upper()
-            self.check_item(self.config.config_keys,self.config.config_keys[self.key_name],self.WHITE,"text",**{self.key:self.button_key})
+            self.config.config_keys[self.key_name]=event.unicode.upper() if event.key != 32 else "SPACE"
+            self.check_item(self.config.config_keys,self.config.config_keys[self.key_name],self.interface.WHITE,"text",**{self.key:self.button_key})
             self.change_keys(self.key,self.key_name)
     def render(self):
         self.screen.fill(self.interface.BLACK)
         self.screen.blit(self.interface.font3.render("Keys", True, "orange"),(35,self.HEIGHT/2-250))
-        self.execute_buttons(*self.buttons.values())
+        self.execute_buttons(*self.buttons.values(),*self.buttons_keys.values())

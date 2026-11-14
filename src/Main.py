@@ -1,5 +1,7 @@
+import importlib
 import sys
-from Game.Flappy_Ghost import *
+import pygame
+from Game.Flappy_Ghost import Game
 from pyforgeai import genetic_algorithm, save_model
 
 
@@ -10,29 +12,52 @@ def _evaluate_flappy_population(game, population):
 
 
 if __name__ == "__main__":
-    while True:
-        (game := Game()).run()
-        game.game_over = False
-        match game.mode_game:
-            case {"Training AI": True}:
-                best_model = genetic_algorithm(
-                    batch_fitness_fn=lambda pop: _evaluate_flappy_population(game, pop),
-                    input_size=len(game.ai_handler.get_state(game.players[0])),
-                    output_size=1,
-                    generations=game.config.config_AI["generation_value"],
-                    population_size=game.config.config_AI["population_value"],
-                    num_trials=game.config.config_AI["try_for_ai"],
-                    stop_fn=lambda: bool(getattr(game, "exit", False)),
-                    on_generation_fn=lambda g: setattr(game, "generation", g),
-                )
-                if game.models:
-                    game.models[0] = best_model
-                else:
-                    game.models = [best_model]
-                if game.config.config_AI["model_save"] and best_model is not None:
-                    save_model(game.models[0], torch.optim.Adam(game.models[0].parameters(), lr=0.001), game.model_path)
-            case {"Player": True} | {"AI": True}:
-                game.run_with_models()
+    game = Game()
+    while not game.exit:
+        game.run()
         if game.exit:
             break
-pygame.quit(), sys.exit()
+        game.game_over = False
+        use_tf = bool(game.config.config_AI.get("type_model", {}).get("Tensorflow", False))
+        framework = "tensorflow" if use_tf else "pytorch"
+        use_qlearning = bool(game.config.config_AI.get("type_training", {}).get("q-learning", False))
+
+        match game.mode_game:
+            case {"Training AI": True}:
+                if use_qlearning:
+                    ql_mod = importlib.import_module("AI.Q-learning")
+                    best_model = ql_mod.train_dqn(
+                        episodes=game.config.config_AI["generation_value"],
+                        game=game,
+                        framework=framework,
+                        render=True,
+                    )
+                else:
+                    best_model = genetic_algorithm(
+                        batch_fitness_fn=lambda pop: _evaluate_flappy_population(game, pop),
+                        input_size=len(game.ai_handler.get_state(game.players[0])),
+                        output_size=1,
+                        generations=game.config.config_AI["generation_value"],
+                        population_size=game.config.config_AI["population_value"],
+                        num_trials=game.config.config_AI["try_for_ai"],
+                        framework=framework,
+                        stop_fn=lambda: bool(getattr(game, "exit", False)) or game.main == 0,
+                        on_generation_fn=lambda g: setattr(game, "generation", g),
+                    )
+                if best_model is not None:
+                    if game.models:
+                        game.models[0] = best_model
+                    else:
+                        game.models = [best_model]
+                    if game.config.config_AI["model_save"]:
+                        game.load_AI()
+                        save_model(best_model, None, game.model_path)
+                        game.load_AI()
+                game.mode_game["Training AI"] = False
+                if not game.exit:
+                    game.main = 0
+            case {"Player": True} | {"AI": True}:
+                game.run_with_models()
+    pygame.quit()
+    sys.exit()
+
