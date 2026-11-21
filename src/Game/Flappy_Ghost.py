@@ -179,6 +179,7 @@ class Game(interface):
             self.screen.blit(self.image_background, (bg_x + ox, oy))
         dt = max(1e-3, min(0.05, getattr(self, "time_delta", 1.0 / 60.0)))
         self.starfield.update_and_draw(self.screen, dt, drift_x=-1.4, drift_y=0.1)
+        self.draw_live_network_background()
 
     def draw(self):
         dt = max(1e-3, min(0.05, getattr(self, "time_delta", 1.0 / 60.0)))
@@ -206,6 +207,23 @@ class Game(interface):
         fx = player.rect.centerx - frame.get_width() // 2 + ox
         fy = player.rect.centery - frame.get_height() // 2 + oy
         self.screen.blit(frame, (fx, fy))
+
+        if self.mode_game.get("Training AI") and len(self.players) > 1:
+            leader_idx, leader_p, _, _, _, _ = self._resolve_leader_and_swarm()
+            if player is leader_p:
+                cx, cy = int(player.rect.centerx + ox), int(player.rect.centery + oy)
+                halo = pygame.Surface((76, 76), pygame.SRCALPHA)
+                pygame.draw.circle(halo, (56, 189, 248, 55), (38, 38), 34)
+                pygame.draw.circle(halo, (255, 199, 51, 210), (38, 38), 34, 2)
+                self.screen.blit(halo, (cx - 38, cy - 38))
+                self.draw_styled_label(
+                    self.font5_5,
+                    f"#{leader_idx + 1}",
+                    (cx - 12, cy - 54),
+                    color=self.GOLDEN,
+                    glow_color=(56, 189, 248),
+                )
+
         if draw_hud:
             self.show_score(player)
 
@@ -296,6 +314,7 @@ class Game(interface):
         self.creates_tubes(render=True)
         self.particles.draw(self.screen, offset=self._shake_offset)
         self.shockwaves.draw(self.screen, offset=self._shake_offset)
+        self.draw_generation()
 
     def run_with_models(self):
         self.running = True

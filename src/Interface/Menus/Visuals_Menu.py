@@ -19,10 +19,29 @@ class VisualsMenu(BaseMenu):
         self.interface.load_images()
         self.interface.instances()
     def render(self):
-        self.screen.fill(self.interface.BLACK)
+        self.draw_retro_backdrop(show_grid=True, show_particles=True)
+        self.draw_hud_frame(
+            (32, 125, 180, 145),
+            accent_color=(168, 85, 247),
+            bg_alpha=150,
+            corner_size=12,
+        )
+        self.draw_hud_frame(
+            (int(self.WIDTH / 2 - 110), int(self.HEIGHT / 2 - 24), 230, 315),
+            accent_color=(56, 189, 248),
+            bg_alpha=150,
+            corner_size=12,
+        )
+        self.draw_hud_frame(
+            (int(self.WIDTH / 2 + 34), self.HEIGHT - 96, 305, 86),
+            accent_color=(56, 189, 248),
+            bg_alpha=150,
+            corner_size=10,
+        )
         self._items_visuals()
-        self.screen.blit(self.interface.font3.render("Visuals", True, "orange"),(35,self.HEIGHT/2-250))
+        self.draw_menu_title(self.interface.font3, "Visuals", (35, int(self.HEIGHT / 2 - 250)))
         self.execute_buttons(*self.buttons.values())
+        self.draw_post_overlay()
     def _items_visuals(self):
         dt = getattr(self.interface, "time_delta", 1.0 / 60.0)
         self.interface.ghost_preview_animator.update(dt)

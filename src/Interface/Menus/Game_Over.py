@@ -9,6 +9,19 @@ class GameOver(BaseMenu):
         self.buttons['quit'] = factory.create_TextButton({"text": "Exit The Game","position": (120,self.HEIGHT/2-100),"sound_touch": self.interface.sound_exit,"command1":self.interface.close_game})
         self.buttons['main'] = factory.create_TextButton({"text": "Exit The Menu","position": (120,self.HEIGHT/2-50),"command1":self.interface.reset,"command2":lambda:self.change_mains({"main":0,"run":True,"command":self.interface.check_sounds})})
     def render(self):
-        self.filt(self.WIDTH,self.HEIGHT,150,self.interface.RED)
-        self.screen.blit(self.interface.font4.render("Game Over", True, self.interface.BLACK),(120,self.HEIGHT/2-250))
+        self.filt(self.WIDTH, self.HEIGHT, 175, (28, 6, 14))
+        self.draw_hud_frame(
+            (104, int(self.HEIGHT / 2 - 165), 375, 165),
+            accent_color=(239, 68, 68),
+            bg_alpha=170,
+            corner_size=12,
+        )
+        self.draw_menu_title(
+            self.interface.font4,
+            "Game Over",
+            (120, int(self.HEIGHT / 2 - 250)),
+            main_color=(255, 95, 95),
+            glow_color=(239, 68, 68),
+        )
         self.execute_buttons(*self.buttons.values())
+        self.draw_post_overlay()

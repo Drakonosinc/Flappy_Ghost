@@ -125,6 +125,40 @@ class TestFlappyGhostGame(unittest.TestCase):
         cb()
         self.assertEqual(self.game.main, 3)
 
+        # Render all 8 retro-modern menus
+        for menu_id in range(8):
+            self.game.main = menu_id
+            self.game.draw_interfaces()
+
+    def test_multi_model_swarm_leader_live_neural_network(self):
+        self.game.mode_game = {"Training AI": True, "Player": False, "AI": False}
+        self.game.config.config_AI["population_value"] = 4
+        self.game.population()
+        self.game.main = -1
+        self.game.models = [build_model("Pytorch", 16, 1, hidden_sizes=[64, 32]) for _ in range(4)]
+
+        # Give ghost #2 the highest reward so it becomes the active Leader
+        self.game.players[2].reward = 25.0
+        self.game.type_mode()
+
+        leader_idx, leader_p, leader_m, alive_count, total_count, blended_acts = self.game._resolve_leader_and_swarm()
+        self.assertEqual(leader_idx, 2)
+        self.assertIs(leader_p, self.game.players[2])
+        self.assertIs(leader_m, self.game.models[2])
+        self.assertEqual(alive_count, 4)
+        self.assertEqual(total_count, 4)
+        self.assertEqual([len(layer) for layer in blended_acts], [16, 64, 32, 1])
+
+        # When ghost #2 dies, leader must hot-swap to the next best alive ghost
+        self.game.players[2].active = False
+        self.game.players[1].reward = 15.0
+        leader_idx2, _, _, alive_count2, _, _ = self.game._resolve_leader_and_swarm()
+        self.assertEqual(leader_idx2, 1)
+        self.assertEqual(alive_count2, 3)
+
+        self.game.draw()
+        self.game.main_run()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

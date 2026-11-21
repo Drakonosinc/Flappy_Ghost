@@ -12,6 +12,7 @@ class GameMode(BaseMenu):
         self.buttons['player'] = factory.create_TextButton({"text": "Player","position": (35,self.HEIGHT/2-100),"command1":lambda:self._type_game(False,True),"command2":lambda:self.update_mode_buttons(self.buttons)})
         self.buttons['ai'] = factory.create_TextButton({"text": "AI","position": (35,self.HEIGHT/2-50),"command1":lambda:self._type_game(False,False,True),"command2":lambda:self.update_mode_buttons(self.buttons)})
         self._setup_training_ai_buttons(),self._setup_training_ai_texts()
+        self.scroll.update_elements([*self.config_ai_buttons.values()])
     def _type_game(self,mode_one=False,mode_two=False,mode_three=False):
         self.interface.mode_game["Training AI"]=mode_one
         self.interface.mode_game["Player"]=mode_two
@@ -60,15 +61,30 @@ class GameMode(BaseMenu):
         if 'text_P' in self.config_ai_buttons:self.config_ai_buttons['text_P'].change_item({"text": f"Population Size\n{self.config.config_AI['population_value']:^37}"})
         if 'text_A' in self.config_ai_buttons:self.config_ai_buttons['text_A'].change_item({"text": f"Attempts By AI\n{self.config.config_AI['try_for_ai']:^{39 if self.config.config_AI['try_for_ai']<10 else 36}}"})
     def render(self):
-        self.screen.fill(self.interface.BLACK)
-        self.screen.blit(self.interface.font3.render("Mode Game", True, "orange"),(35,self.HEIGHT/2-250))
-        if self.interface.mode_game["Training AI"]:self._render_menu_ai()
+        self.draw_retro_backdrop(show_grid=True, show_particles=True)
+        self.draw_hud_frame(
+            (22, int(self.HEIGHT / 2 - 165), 275, 165),
+            accent_color=(56, 189, 248),
+            bg_alpha=150,
+            corner_size=12,
+        )
+        if self.interface.mode_game["Training AI"]:
+            self.draw_hud_frame(
+                (int(self.WIDTH / 2 - 75), int(self.HEIGHT / 2 - 165), int(self.WIDTH / 2 + 35), 420),
+                accent_color=(168, 85, 247),
+                bg_alpha=150,
+                corner_size=12,
+            )
+        self.draw_menu_title(self.interface.font3, "Mode Game", (35, int(self.HEIGHT / 2 - 250)))
+        self.update_mode_buttons(self.buttons)
+        if self.interface.mode_game["Training AI"]:
+            self._render_menu_ai()
         self.execute_buttons(*self.buttons.values())
+        self.draw_post_overlay()
     def _render_menu_ai(self):
         self.config_ai_buttons['save_model'].change_item({"color":self.interface.SKYBLUE if self.config.config_AI["model_save"] else self.interface.RED,"text":"ON" if self.config.config_AI["model_save"] else "OFF"})
         is_gen = bool(self.config.config_AI["type_training"].get("genetic", True))
         self.config_ai_buttons['toggle_training'].change_item({"text": "Genetic" if is_gen else "Q-Learning", "color": self.interface.SKYBLUE})
         is_pt = bool(self.config.config_AI["type_model"].get("Pytorch", True))
         self.config_ai_buttons['toggle_model'].change_item({"text": "PyTorch" if is_pt else "TensorFlow", "color": self.interface.SKYBLUE})
-        self.scroll.update_elements([*self.config_ai_buttons.values()])
         self.execute_buttons(*self.config_ai_buttons.values(), self.scroll)

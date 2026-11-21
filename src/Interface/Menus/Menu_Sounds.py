@@ -17,8 +17,15 @@ class SoundsMenu(BaseMenu):
         sound_back.play(loops=-1) if self.sound_type[value] and play else sound_back.stop()
         self.on_off(self.config.config_sounds,sound.lower())
     def render(self):
-        self.screen.fill(self.interface.BLACK)
-        self.screen.blit(self.interface.font3.render("Sounds", True, "orange"),(35,self.HEIGHT/2-250))
+        self.draw_retro_backdrop(show_grid=True, show_particles=True)
+        self.draw_hud_frame(
+            (22, int(self.HEIGHT / 2 - 165), 360, 115),
+            accent_color=(56, 189, 248),
+            bg_alpha=150,
+            corner_size=12,
+        )
+        self.draw_menu_title(self.interface.font3, "Sounds", (35, int(self.HEIGHT / 2 - 250)))
         self.buttons['sound_menu_button'].change_item({"color":self.sound_type["color_menu"],"text":self.sound_type["sound_menu"]})
         self.buttons['sound_game_button'].change_item({"color":self.sound_type["color_game"],"text":self.sound_type["sound_Game"]})
         self.execute_buttons(*self.buttons.values())
+        self.draw_post_overlay()

@@ -26,6 +26,19 @@ class KeysMenu(BaseMenu):
             self.check_item(self.config.config_keys,self.config.config_keys[self.key_name],self.interface.WHITE,"text",**{self.key:self.button_key})
             self.change_keys(self.key,self.key_name)
     def render(self):
-        self.screen.fill(self.interface.BLACK)
-        self.screen.blit(self.interface.font3.render("Keys", True, "orange"),(35,self.HEIGHT/2-250))
-        self.execute_buttons(*self.buttons.values(),*self.buttons_keys.values())
+        self.draw_retro_backdrop(show_grid=True, show_particles=True)
+        self.draw_hud_frame(
+            (22, int(self.HEIGHT / 2 - 165), 230, 75),
+            accent_color=(168, 85, 247),
+            bg_alpha=150,
+            corner_size=12,
+        )
+        self.draw_hud_frame(
+            (int(self.WIDTH / 2 + 34), self.HEIGHT - 96, 305, 86),
+            accent_color=(56, 189, 248),
+            bg_alpha=150,
+            corner_size=10,
+        )
+        self.draw_menu_title(self.interface.font3, "Keys", (35, int(self.HEIGHT / 2 - 250)))
+        self.execute_buttons(*self.buttons.values(), *self.buttons_keys.values())
+        self.draw_post_overlay()
