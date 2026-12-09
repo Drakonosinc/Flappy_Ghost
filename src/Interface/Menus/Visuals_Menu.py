@@ -12,6 +12,7 @@ class VisualsMenu(BaseMenu):
         self.buttons['increase_tube_button'] = factory.create_TextButton({"font": self.interface.font3_5,"text": ">","position": (self.WIDTH/2+75,self.HEIGHT/2),"command1":lambda:self._change_items("value_tubes","tubes",1)})
         self.buttons['save'] = factory.create_TextButton({"text": "Save config","position": (self.WIDTH/2+80,self.HEIGHT-85),"command1":self.config.save_config})
         self.buttons['default'] = factory.create_TextButton({"text": "Default config","position": (self.WIDTH/2+50,self.HEIGHT-50),"command1":lambda:self.config.config(visuals=True),"command2":self._load_visuals})
+        self._setup_ui_manager(*self.buttons.values())
     def _change_items(self,item,background,number):
         self.config.config_visuals[item]=((self.config.config_visuals[item] + number) % len(self.config.config_visuals[background]))
         self._load_visuals()
@@ -40,7 +41,7 @@ class VisualsMenu(BaseMenu):
         )
         self._items_visuals()
         self.draw_menu_title(self.interface.font3, "Visuals", (35, int(self.HEIGHT / 2 - 250)))
-        self.execute_buttons(*self.buttons.values())
+        self.draw_ui()
         self.draw_post_overlay()
     def _items_visuals(self):
         dt = getattr(self.interface, "time_delta", 1.0 / 60.0)

@@ -1,7 +1,9 @@
 import importlib
 import os
 import sys
+import tempfile
 import unittest
+import warnings
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -11,9 +13,10 @@ SRC_DIR = os.path.join(BASE_DIR, "src")
 if SRC_DIR not in sys.path:
     sys.path.insert(0, SRC_DIR)
 
+import numpy as np
 import pygame
 from Game.Flappy_Ghost import Game
-from pyforgeai import build_model, wrap_model
+from pyforgeai import build_model, genetic_algorithm, inspect_checkpoint, load_model, save_model, wrap_model
 
 
 class TestFlappyGhostGame(unittest.TestCase):
@@ -158,6 +161,158 @@ class TestFlappyGhostGame(unittest.TestCase):
 
         self.game.draw()
         self.game.main_run()
+
+    def test_load_ai_pyforge_and_legacy_pth_both_backends(self):
+        orig_tm = dict(self.game.config.config_AI["type_model"])
+        try:
+            state = np.linspace(-1.0, 1.0, 16, dtype=np.float32)
+
+            self.game.config.config_AI["type_model"] = {"Pytorch": True, "Tensorflow": False}
+            self.game.load_AI()
+            pt_model = self.game.model_training
+            self.assertIsNotNone(pt_model)
+            self.assertTrue(self.game.model_path.endswith(".pyforge"))
+
+            self.game.config.config_AI["type_model"] = {"Pytorch": False, "Tensorflow": True}
+            self.game.load_AI()
+            tf_model = self.game.model_training
+            self.assertIsNotNone(tf_model)
+
+            out_pt = self.game.ai_handler._infer(pt_model, state)
+            out_tf = self.game.ai_handler._infer(tf_model, state)
+            self.assertEqual(out_pt.shape, (1,))
+            self.assertEqual(out_tf.shape, (1,))
+            self.assertLess(float(np.max(np.abs(out_pt - out_tf))), 1e-5)
+
+            legacy_pth = os.path.join(self.game.config.base_dir, "AI", "best_model.pth")
+            legacy_pt = self.game._load_legacy_fc_pth(legacy_pth, "pytorch")
+            legacy_tf = self.game._load_legacy_fc_pth(legacy_pth, "tensorflow")
+            self.assertIsNotNone(legacy_pt)
+            self.assertIsNotNone(legacy_tf)
+            out_legacy_pt = self.game.ai_handler._infer(legacy_pt, state)
+            out_legacy_tf = self.game.ai_handler._infer(legacy_tf, state)
+            self.assertLess(float(np.max(np.abs(out_legacy_pt - out_pt))), 1e-5)
+            self.assertLess(float(np.max(np.abs(out_legacy_tf - out_tf))), 1e-5)
+        finally:
+            self.game.config.config_AI["type_model"] = orig_tm
+            self.game.load_AI()
+
+    def test_save_and_load_genetic_and_qlearning_models(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            gen_model = build_model(
+                "Pytorch",
+                16,
+                1,
+                hidden_sizes=[128, 64],
+                activation="leaky_relu",
+                output_activation="tanh",
+            )
+            gen_path = os.path.join(tmpdir, "genetic_best.pyforge")
+            self.assertTrue(save_model(gen_model, gen_path))
+            self.assertEqual(inspect_checkpoint(gen_path)["architecture"]["output_size"], 1)
+            loaded_gen_pt = load_model(gen_path, backend="pytorch", input_size=16)
+            loaded_gen_tf = load_model(gen_path, backend="tensorflow", input_size=16)
+            self.assertEqual(loaded_gen_pt.output_size, 1)
+            self.assertEqual(loaded_gen_tf.output_size, 1)
+
+            ql_model = build_model("Pytorch", 16, 2, hidden_sizes=[64, 64])
+            ql_path = os.path.join(tmpdir, "qlearning_best.pyforge")
+            self.assertTrue(save_model(ql_model, ql_path))
+            self.assertEqual(inspect_checkpoint(ql_path)["architecture"]["output_size"], 2)
+            loaded_ql_pt = load_model(ql_path, backend="pytorch", input_size=16)
+            loaded_ql_tf = load_model(ql_path, backend="tensorflow", input_size=16)
+            self.assertEqual(loaded_ql_pt.output_size, 2)
+            self.assertEqual(loaded_ql_tf.output_size, 2)
+
+    def test_genetic_and_qlearning_trainers_pytorch_and_tensorflow(self):
+        ql_mod = importlib.import_module("AI.Q-learning")
+        orig_tt = dict(self.game.config.config_AI["type_training"])
+        orig_pop = self.game.config.config_AI["population_value"]
+        try:
+            # Q-learning selects 1 player even in Training AI mode
+            self.game.mode_game = {"Training AI": True, "Player": False, "AI": False}
+            self.game.config.config_AI["type_training"] = {"genetic": False, "q-learning": True}
+            self.game.config.config_AI["population_value"] = 6
+            self.game.population()
+            self.assertEqual(len(self.game.players), 1)
+
+            for fw in ("pytorch", "tensorflow"):
+                self.game.models = []
+                q_model = ql_mod.train_dqn(episodes=2, game=self.game, framework=fw, render=False)
+                self.assertIsNotNone(q_model)
+                self.assertTrue(len(self.game.models) == 1)
+
+                g_model = genetic_algorithm(
+                    batch_fitness_fn=lambda pop: [float(i + 1) for i in range(len(pop))],
+                    type_model=fw,
+                    input_size=16,
+                    output_size=1,
+                    hidden_sizes=[128, 64],
+                    activation="leaky_relu",
+                    output_activation="tanh",
+                    generations=2,
+                    population_size=4,
+                    num_trials=1,
+                    verbose=False,
+                )
+                self.assertIsNotNone(g_model)
+                self.assertEqual(getattr(g_model, "output_activation_name", None), "tanh")
+        finally:
+            self.game.config.config_AI["type_training"] = orig_tt
+            self.game.config.config_AI["population_value"] = orig_pop
+
+    def test_ui_event_driven_clicks_without_warnings(self):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+
+            # Main menu -> click PLAY -> menu 2
+            self.game.main = 0
+            self.game.draw_interfaces()
+            play_btn = self.game.main_menu.buttons["play"]
+            pos_play = play_btn.rect.center
+            self.assertTrue(
+                self.game.handle_interface_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, {"button": 1, "pos": pos_play}))
+            )
+            self.assertTrue(
+                self.game.handle_interface_event(pygame.event.Event(pygame.MOUSEBUTTONUP, {"button": 1, "pos": pos_play}))
+            )
+            self.assertEqual(self.game.main, 2)
+
+            # GameMode -> click Training AI + scroll
+            train_btn = self.game.game_mode_menu.buttons["training_ai"]
+            pos_train = train_btn.rect.center
+            self.game.handle_interface_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, {"button": 1, "pos": pos_train}))
+            self.game.handle_interface_event(pygame.event.Event(pygame.MOUSEBUTTONUP, {"button": 1, "pos": pos_train}))
+            self.assertTrue(self.game.mode_game["Training AI"])
+            self.game.draw_interfaces()
+            self.game.handle_interface_event(pygame.event.Event(pygame.MOUSEWHEEL, {"x": 0, "y": -1}))
+
+            # Keys menu -> click keybind button, press K_UP
+            orig_keys = dict(self.game.config.config_keys)
+            orig_utils_keys = dict(self.game.keys_menu.utils_keys)
+            try:
+                self.game.keys_menu.utils_keys["key_jump"] = False
+                self.game.main = 6
+                self.game.draw_interfaces()
+                key_btn = self.game.keys_menu.buttons_keys["space_button"]
+                pos_key = key_btn.rect.center
+                self.game.handle_interface_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, {"button": 1, "pos": pos_key}))
+                self.game.handle_interface_event(pygame.event.Event(pygame.MOUSEBUTTONUP, {"button": 1, "pos": pos_key}))
+                self.assertTrue(self.game.keys_menu.utils_keys["key_jump"])
+                self.game.handle_interface_event(pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_UP, "unicode": ""}))
+                self.assertEqual(self.game.config.config_keys["key_jump"], pygame.K_UP)
+                self.assertEqual(self.game.config.config_keys["Name_key1"], "UP")
+            finally:
+                self.game.config.config_keys = orig_keys
+                self.game.keys_menu.utils_keys.update(orig_utils_keys)
+                self.game.keys_menu.setup_buttons()
+
+        ui_warnings = [
+            w for w in caught
+            if "pyforgeui" in (w.filename or "").lower()
+            and issubclass(w.category, (DeprecationWarning, UserWarning))
+        ]
+        self.assertEqual(ui_warnings, [], f"Unexpected pyforgeui warnings: {[str(w.message) for w in ui_warnings]}")
 
 
 if __name__ == "__main__":

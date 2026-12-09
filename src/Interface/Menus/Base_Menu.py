@@ -5,6 +5,7 @@ from pyforgeui import RetroBackdrop, RetroVisualFX
 class BaseMenu:
     def __init__(self, interface=None):
         self.interface = interface
+        self.ui = None
         if interface:
             self.screen = interface.screen
             self.WIDTH = interface.width
@@ -18,12 +19,28 @@ class BaseMenu:
                     secondary_color=(168, 85, 247),
                 )
 
+    def _setup_ui_manager(self, *widgets):
+        self.ui = self.interface.button_factory_f2_5.create_UIManager({"navigation": False})
+        if widgets:
+            self.ui.add(*widgets)
+        return self.ui
+
+    def handle_event(self, event) -> bool:
+        if self.ui is not None:
+            return bool(self.ui.events(event))
+        return False
+
+    def draw_ui(self) -> None:
+        if self.ui is not None:
+            self.ui.draw()
+
     def draw_retro_backdrop(self, show_grid: bool = True, show_particles: bool = True) -> None:
         if self.interface and hasattr(self.interface, "_retro_backdrop"):
             self.interface._retro_backdrop.draw_background(
                 self.screen,
                 show_grid=show_grid,
                 show_particles=show_particles,
+                dt=getattr(self.interface, "time_delta", None),
             )
         else:
             self.screen.fill((8, 12, 24))

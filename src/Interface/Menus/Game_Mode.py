@@ -4,6 +4,7 @@ class GameMode(BaseMenu):
         super().__init__(interface)
         self.buttons = {}
         self.config_ai_buttons = {}
+        self.ai_ui = None
     def setup_buttons(self):
         factory = self.interface.button_factory_f2_5
         self.buttons['back'] = factory.create_TextButton({"font": self.interface.font1,"text": "←","position": (35,self.HEIGHT-100),"command1":lambda:self.change_mains({"main":0})})
@@ -13,6 +14,14 @@ class GameMode(BaseMenu):
         self.buttons['ai'] = factory.create_TextButton({"text": "AI","position": (35,self.HEIGHT/2-50),"command1":lambda:self._type_game(False,False,True),"command2":lambda:self.update_mode_buttons(self.buttons)})
         self._setup_training_ai_buttons(),self._setup_training_ai_texts()
         self.scroll.update_elements([*self.config_ai_buttons.values()])
+        self._setup_ui_manager(*self.buttons.values())
+        self.ai_ui = factory.create_UIManager({"navigation": False})
+        self.ai_ui.add(*self.config_ai_buttons.values(), self.scroll)
+    def handle_event(self, event) -> bool:
+        if self.interface.mode_game.get("Training AI") and self.ai_ui is not None:
+            if self.ai_ui.events(event):
+                return True
+        return super().handle_event(event)
     def _type_game(self,mode_one=False,mode_two=False,mode_three=False):
         self.interface.mode_game["Training AI"]=mode_one
         self.interface.mode_game["Player"]=mode_two
@@ -46,7 +55,11 @@ class GameMode(BaseMenu):
         self.config_ai_buttons['save_model'] = factory.create_TextButton({"text": "OFF","color": self.interface.SKYBLUE,"position": (self.WIDTH-185,self.HEIGHT/2+125),"command1":lambda:self.on_off(self.config.config_AI,"model_save"),"command2":self.config.save_config})
         self.config_ai_buttons['toggle_training'] = factory.create_TextButton({"text": "Genetic","color": self.interface.SKYBLUE,"position": (self.WIDTH-225,self.HEIGHT/2+165),"command1":self._toggle_training})
         self.config_ai_buttons['toggle_model'] = factory.create_TextButton({"text": "PyTorch","color": self.interface.SKYBLUE,"position": (self.WIDTH-225,self.HEIGHT/2+205),"command1":self._toggle_model})
-        self.scroll = factory.create_ScrollBar({"position": (self.WIDTH-30, 100, 20, self.HEIGHT-200),"thumb_height": 20})
+        self.scroll = factory.create_ScrollBar({
+            "position": (self.WIDTH - 30, 100, 20, self.HEIGHT - 200),
+            "thumb_height": 20,
+            "scroll_area": (int(self.WIDTH / 2 - 75), int(self.HEIGHT / 2 - 165), int(self.WIDTH / 2 + 35), 420),
+        })
     def _setup_training_ai_texts(self):
         factory = self.interface.button_factory_f2_5
         self.config_ai_buttons['text_C'] = factory.create_Text({"text":(f"Config Training AI"),"position":(self.WIDTH/2-60,self.HEIGHT/2-150),"detect_mouse":False})
@@ -79,7 +92,7 @@ class GameMode(BaseMenu):
         self.update_mode_buttons(self.buttons)
         if self.interface.mode_game["Training AI"]:
             self._render_menu_ai()
-        self.execute_buttons(*self.buttons.values())
+        self.draw_ui()
         self.draw_post_overlay()
     def _render_menu_ai(self):
         self.config_ai_buttons['save_model'].change_item({"color":self.interface.SKYBLUE if self.config.config_AI["model_save"] else self.interface.RED,"text":"ON" if self.config.config_AI["model_save"] else "OFF"})
@@ -87,4 +100,5 @@ class GameMode(BaseMenu):
         self.config_ai_buttons['toggle_training'].change_item({"text": "Genetic" if is_gen else "Q-Learning", "color": self.interface.SKYBLUE})
         is_pt = bool(self.config.config_AI["type_model"].get("Pytorch", True))
         self.config_ai_buttons['toggle_model'].change_item({"text": "PyTorch" if is_pt else "TensorFlow", "color": self.interface.SKYBLUE})
-        self.execute_buttons(*self.config_ai_buttons.values(), self.scroll)
+        if self.ai_ui is not None:
+            self.ai_ui.draw()

@@ -5,9 +5,10 @@
 [![Pygame-CE](https://img.shields.io/badge/Pygame--CE-2.5%2B-00A86B.svg)](https://pyga.me/)
 [![PyForgeUI](https://img.shields.io/badge/UI-PyForgeUI-orange.svg)](https://pypi.org/project/pyforgeui/)
 [![PyForgeAI](https://img.shields.io/badge/AI-PyForgeAI-EE4C2C.svg)](https://pypi.org/project/pyforgeai-engine/)
+[![PyForgeFX](https://img.shields.io/badge/FX-PyForgeFX-9333EA.svg)](https://pypi.org/project/pyforgefx/)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0.html)
 
-**Flappy_Ghost** is an object-oriented Flappy Bird-inspired arcade game built with **Pygame** and **PyTorch**. It integrates a multi-agent neuroevolution system powered by [**PyForgeAI**](https://github.com/Drakonosinc/PyForgeAI) (`pyforgeai-engine` on PyPI) and an interactive menu interface built with [**PyForgeUI**](https://github.com/Drakonosinc/PyForgeUI) (`pyforgeui` on PyPI).
+**Flappy_Ghost** is an object-oriented Flappy Bird-inspired arcade game built with **Pygame-CE** and **PyTorch**. It integrates a multi-agent neuroevolution & Deep Q-Learning system powered by [**PyForgeAI**](https://github.com/Drakonosinc/PyForgeAI) (`pyforgeai-engine` 2.0+ on PyPI), an event-driven retro-modern menu interface built with [**PyForgeUI**](https://github.com/Drakonosinc/PyForgeUI) (`pyforgeui` 1.2+ on PyPI), and procedural spritesheets/VFX powered by [**PyForgeFX**](https://github.com/Drakonosinc/PyForgeFX) (`pyforgefx` 1.2+ on PyPI).
 
 ---
 
@@ -18,8 +19,9 @@
   - **AI Mode**: Watch a pre-trained 16-input neural network navigate through dynamic pipe gaps.
   - **Training AI Mode**: Simultaneous multi-agent neuroevolution where an entire population of ghosts learns in real time across generations.
 - **Modular Ecosystem Integration**:
-  - **UI Layer (`pyforgeui`)**: Menus, dynamic buttons, and scrollable AI configuration panels.
-  - **AI Layer (`pyforgeai-engine`)**: Population initialization, batch fitness evaluation, elitism, crossover, adaptive mutation, and PyTorch model serialization.
+  - **UI Layer (`pyforgeui` 1.2+)**: `UIManager` event-driven menus, retro-modern HUD frames, live neural network overlay, and scrollable AI configuration panels.
+  - **AI Layer (`pyforgeai-engine` 2.0+)**: Neuroevolution (`genetic_algorithm`) and Deep Q-Learning (`QLearningTrainer`) with unified `.pyforge` checkpoints compatible across PyTorch and TensorFlow.
+  - **FX Layer (`pyforgefx` 1.2+)**: Procedural spritesheet animations (`Animator`, `SpriteFXGenerator`), particles, shockwaves, motion trails, screen shake, and parallax starfield.
 - **Customizable Visuals, Audio & Controls**: Persistent JSON settings (`Config/config.json`) for flyers, pipes, audio toggles, and key bindings.
 
 ---

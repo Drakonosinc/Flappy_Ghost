@@ -56,6 +56,7 @@ class Player:
         if self.animator is not None:
             self.animator.update(dt)
 
+        self.trail.update(dt)
         self.trail.push(self.rect.centerx, self.rect.centery)
 
     def check_collision(self, other_rect):

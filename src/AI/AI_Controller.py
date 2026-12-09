@@ -1,10 +1,12 @@
 import torch
 import numpy as np
+from pyforgeai import is_pyforge_model, is_tf_model, is_torch_model, wrap_model
 
 
 class AIHandler:
     def __init__(self, game):
         self.game = game
+        self._adapter_cache: dict[int, tuple[object, object]] = {}
 
     def get_state(self, player):
         dist_to_tube_x = self.game.object2.x - player.rect.x
@@ -36,6 +38,14 @@ class AIHandler:
     def _infer(self, model, state: np.ndarray) -> np.ndarray:
         if hasattr(model, "predict"):
             out = model.predict(state)
+            return np.asarray(out, dtype=np.float32).reshape(-1)
+        if is_pyforge_model(model) or is_tf_model(model) or is_torch_model(model):
+            key = id(model)
+            cached_model, adapter = self._adapter_cache.get(key, (None, None))
+            if cached_model is not model:
+                adapter = wrap_model(model)
+                self._adapter_cache[key] = (model, adapter)
+            out = adapter.predict(state)
             return np.asarray(out, dtype=np.float32).reshape(-1)
         with torch.no_grad():
             tensor_in = torch.tensor(state, dtype=torch.float32)

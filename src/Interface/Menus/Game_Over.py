@@ -8,6 +8,7 @@ class GameOver(BaseMenu):
         self.buttons['reset'] = factory.create_TextButton({"text": "Press R to Restart","position": (120,self.HEIGHT/2-150),"command1":self.interface.reset,"command2":lambda:self.change_mains({"main":-1})})
         self.buttons['quit'] = factory.create_TextButton({"text": "Exit The Game","position": (120,self.HEIGHT/2-100),"sound_touch": self.interface.sound_exit,"command1":self.interface.close_game})
         self.buttons['main'] = factory.create_TextButton({"text": "Exit The Menu","position": (120,self.HEIGHT/2-50),"command1":self.interface.reset,"command2":lambda:self.change_mains({"main":0,"run":True,"command":self.interface.check_sounds})})
+        self._setup_ui_manager(*self.buttons.values())
     def render(self):
         self.filt(self.WIDTH, self.HEIGHT, 175, (28, 6, 14))
         self.draw_hud_frame(
@@ -23,5 +24,5 @@ class GameOver(BaseMenu):
             main_color=(255, 95, 95),
             glow_color=(239, 68, 68),
         )
-        self.execute_buttons(*self.buttons.values())
+        self.draw_ui()
         self.draw_post_overlay()

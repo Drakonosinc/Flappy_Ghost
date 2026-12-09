@@ -20,17 +20,29 @@ class interface(load_elements,BaseMenu):
     def play_music(self):
         self.check_sounds()
         self.sound_back.set_volume(0.5)
-    def draw_interfaces(self):
+    def _get_active_menu(self):
         menu_routes = {
-            0: self.main_menu.render,
-            1: self.game_over_menu.render,
-            2: self.game_mode_menu.render,
-            3: self.pause_menu.render,
-            4: self.options_menu.render,
-            5: self.visuals_menu.render,
-            6: self.keys_menu.render,
-            7: self.sounds_menu.render,}
-        if self.main in menu_routes:menu_routes[self.main]()
+            0: self.main_menu,
+            1: self.game_over_menu,
+            2: self.game_mode_menu,
+            3: self.pause_menu,
+            4: self.options_menu,
+            5: self.visuals_menu,
+            6: self.keys_menu,
+            7: self.sounds_menu,
+        }
+        return menu_routes.get(self.main)
+
+    def handle_interface_event(self, event) -> bool:
+        active = self._get_active_menu()
+        if active is not None:
+            return active.handle_event(event)
+        return False
+
+    def draw_interfaces(self):
+        active = self._get_active_menu()
+        if active is not None:
+            active.render()
         self.draw_generation()
     def draw_buttons(self):
         self.button_factory_f2_5 = ElementsFactory({"screen": self.screen,"font": self.font2_5,"hover_color": self.GOLDEN,"sound_hover": self.sound_buttonletters,"sound_touch": self.sound_touchletters})

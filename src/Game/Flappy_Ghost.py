@@ -49,7 +49,8 @@ class Game(interface):
         ]
 
     def population(self):
-        count = self.config.config_AI["population_value"] if self.mode_game["Training AI"] else 1
+        is_qlearning = bool(self.config.config_AI.get("type_training", {}).get("q-learning", False))
+        count = self.config.config_AI["population_value"] if (self.mode_game["Training AI"] and not is_qlearning) else 1
         self.players = [
             Player(100, 100, 40, 40, animator=self.build_ghost_animator())
             for _ in range(count)
@@ -178,7 +179,7 @@ class Game(interface):
         for bg_x in (0, 360, 720, 1080):
             self.screen.blit(self.image_background, (bg_x + ox, oy))
         dt = max(1e-3, min(0.05, getattr(self, "time_delta", 1.0 / 60.0)))
-        self.starfield.update_and_draw(self.screen, dt, drift_x=-1.4, drift_y=0.1)
+        self.starfield.update_and_draw(self.screen, dt, drift_x=-1.4, drift_y=0.1, offset=self._shake_offset)
         self.draw_live_network_background()
 
     def draw(self):
@@ -232,10 +233,7 @@ class Game(interface):
             self.event_quit(event)
             self.events(event)
             self.event_keydown(event)
-            if self.main == 6:
-                self.keys_menu.event_keys(event)
-            if self.main == 2:
-                self.game_mode_menu.scroll.events(event)
+            self.handle_interface_event(event)
         self.pressed_keys = pygame.key.get_pressed()
         self.pressed_mouse = pygame.mouse.get_pressed()
         self.mouse_pos = pygame.mouse.get_pos()

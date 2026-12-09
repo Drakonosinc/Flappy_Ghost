@@ -9,6 +9,7 @@ class OptionsMenu(BaseMenu):
         self.buttons['visual'] = factory.create_TextButton({"text": "Visuals","position": (35,self.HEIGHT/2-150),"command1":lambda:self.change_mains({"main":5})})
         self.buttons['sound'] = factory.create_TextButton({"text": "Sounds","position": (35,self.HEIGHT/2-100),"command1":lambda:self.change_mains({"main":7})})
         self.buttons['keys'] = factory.create_TextButton({"text": "Keys","position": (35,self.HEIGHT/2-50),"command1":lambda:self.change_mains({"main":6})})
+        self._setup_ui_manager(*self.buttons.values())
     def render(self):
         self.draw_retro_backdrop(show_grid=True, show_particles=True)
         self.draw_hud_frame(
@@ -18,5 +19,5 @@ class OptionsMenu(BaseMenu):
             corner_size=12,
         )
         self.draw_menu_title(self.interface.font3, "Options", (35, int(self.HEIGHT / 2 - 250)))
-        self.execute_buttons(*self.buttons.values())
+        self.draw_ui()
         self.draw_post_overlay()

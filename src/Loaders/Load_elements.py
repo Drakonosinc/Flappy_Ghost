@@ -1,7 +1,8 @@
 import os
 import pygame
 from pygame.locals import *
-from pyforgeai import *
+import torch
+from pyforgeai import build_model, from_canonical_weights, load_model, set_weights_np, to_canonical_weights
 from pyforgefx import Animator, SpriteFXGenerator, SpriteSheet
 from .Config_Loader import *
 
@@ -23,21 +24,94 @@ class load_elements:
         self.width, self.height = 800, 600
         self.screen = pygame.display.set_mode((self.width, self.height))
 
+    def _load_legacy_fc_pth(self, path: str, framework: str):
+        checkpoint = torch.load(path, map_location="cpu", weights_only=True)
+        if not isinstance(checkpoint, dict):
+            return None
+        raw_sd = checkpoint.get("model_state_dict", checkpoint)
+        if not isinstance(raw_sd, dict) or not raw_sd:
+            return None
+
+        fc_indices = sorted(
+            {
+                int(k.split(".")[0][2:])
+                for k in raw_sd
+                if k.startswith("fc") and "." in k and k.split(".")[0][2:].isdigit()
+            }
+        )
+        if not fc_indices:
+            return None
+
+        remapped = {}
+        hidden_sizes = []
+        for pos, fc_idx in enumerate(fc_indices[:-1]):
+            w_key = f"fc{fc_idx}.weight"
+            b_key = f"fc{fc_idx}.bias"
+            if w_key not in raw_sd or b_key not in raw_sd:
+                return None
+            remapped[f"hidden_layers.{pos}.weight"] = raw_sd[w_key]
+            remapped[f"hidden_layers.{pos}.bias"] = raw_sd[b_key]
+            hidden_sizes.append(int(raw_sd[w_key].shape[0]))
+
+        last_idx = fc_indices[-1]
+        last_w_key = f"fc{last_idx}.weight"
+        last_b_key = f"fc{last_idx}.bias"
+        if last_w_key not in raw_sd or last_b_key not in raw_sd:
+            return None
+        remapped["output_layer.weight"] = raw_sd[last_w_key]
+        remapped["output_layer.bias"] = raw_sd[last_b_key]
+
+        in_size = int(remapped["hidden_layers.0.weight"].shape[1]) if hidden_sizes else int(remapped["output_layer.weight"].shape[1])
+        out_size = int(remapped["output_layer.weight"].shape[0])
+
+        pt_model = build_model(
+            "Pytorch",
+            in_size,
+            out_size,
+            hidden_sizes=hidden_sizes,
+            activation="leaky_relu",
+            output_activation="tanh",
+        )
+        pt_model.load_state_dict(remapped, strict=True)
+        if framework == "tensorflow":
+            tf_model = build_model(
+                "Tensorflow",
+                in_size,
+                out_size,
+                hidden_sizes=hidden_sizes,
+                activation="leaky_relu",
+                output_activation="tanh",
+            )
+            set_weights_np(tf_model, from_canonical_weights(to_canonical_weights(pt_model), "Tensorflow"))
+            return tf_model
+        return pt_model
+
     def load_AI(self):
         use_tf = bool(self.config.config_AI.get("type_model", {}).get("Tensorflow", False))
         framework = "tensorflow" if use_tf else "pytorch"
-        ext = ".npz" if use_tf else ".pth"
         ai_dir = os.path.join(self.config.base_dir, "AI")
         os.makedirs(ai_dir, exist_ok=True)
-        self.model_path = os.path.join(ai_dir, f"best_model{ext}")
-        fallback_pth = os.path.join(ai_dir, "best_model.pth")
-        target = self.model_path if os.path.exists(self.model_path) else fallback_pth
-        if os.path.exists(target):
-            try:
-                self.model_training = load_model(target, 16, 1, framework=framework)
-            except Exception:
+        self.model_path = os.path.join(ai_dir, "best_model.pyforge")
+        candidates = [
+            self.model_path,
+            os.path.join(ai_dir, "best_model.pth"),
+            os.path.join(ai_dir, "best_model.npz"),
+        ]
+        target = next((path for path in candidates if os.path.exists(path)), None)
+        if target is None:
+            self.model_training = None
+            return
+        try:
+            self.model_training = load_model(target, backend=framework, input_size=16)
+        except ValueError:
+            if target.lower().endswith(".pth"):
+                try:
+                    self.model_training = self._load_legacy_fc_pth(target, framework)
+                except Exception:
+                    self.model_training = None
+            else:
                 self.model_training = None
-        else:
+        except Exception:
             self.model_training = None
 
     def define_colors(self):
@@ -59,7 +133,7 @@ class load_elements:
             Animator(default_state="idle")
             .add_clip("idle", self._ghost_idle_sheet.slice_strip(8), fps=10.0, loop=True)
             .add_clip("flap", self._ghost_flap_sheet.slice_strip(8), fps=16.0, loop=True)
-            .add_clip("hit", self._ghost_hit_sheet.slice_strip(6), fps=18.0, loop=False)
+            .add_clip("hit", self._ghost_hit_sheet.slice_strip(6), fps=18.0, loop=False, return_to_default=False)
         )
 
     def load_images(self):

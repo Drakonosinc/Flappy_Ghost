@@ -1,7 +1,18 @@
 import numpy as np
 from Game.Flappy_Ghost import Game as FlappyGhost
 from AI.AI_Controller import AIHandler
-from pyforgeai import IEnvironment, QLearningTrainer, save_model
+from pyforgeai import IEnvironment, ITrainingCallback, QLearningTrainer, save_model
+
+
+class _SyncModelHUDCallback(ITrainingCallback):
+    """Keeps game.models pointed at the live DQN policy network for the HUD overlay."""
+
+    def __init__(self, game: FlappyGhost | None):
+        self.game = game
+
+    def on_training_start(self, trainer) -> None:
+        if self.game is not None and getattr(trainer, "agent", None) is not None:
+            self.game.models = [trainer.agent.policy_net]
 
 
 class FlappyGhostEnv(IEnvironment):
@@ -46,6 +57,9 @@ class FlappyGhostEnv(IEnvironment):
             self.game.draw()
             self.game.draw_players(player)
             self.game.creates_tubes(render=True)
+            self.game.particles.draw(self.game.screen, offset=self.game._shake_offset)
+            self.game.shockwaves.draw(self.game.screen, offset=self.game._shake_offset)
+            self.game.draw_generation()
             self.game.item_repeat_run()
         else:
             self.game.creates_tubes(render=False)
@@ -65,11 +79,21 @@ def train_dqn(
     render: bool = True,
 ):
     env = FlappyGhostEnv(game=game, render=render)
+    q_cfg = env.game.config.config_AI.get("q_learning", {}) if env.game is not None else {}
     trainer = QLearningTrainer(
         env=env,
+        type_model=framework,
         episodes=episodes,
-        framework=framework,
-        stop_fn=lambda: bool(getattr(env.game, "exit", False)),
+        lr=float(q_cfg.get("learning_rate", 0.001)),
+        gamma=float(q_cfg.get("gamma", 0.99)),
+        epsilon_start=float(q_cfg.get("epsilon_start", 1.0)),
+        epsilon_end=float(q_cfg.get("epsilon_end", 0.01)),
+        epsilon_decay=float(q_cfg.get("epsilon_decay", 0.995)),
+        memory_size=int(q_cfg.get("memory_size", 10000)),
+        batch_size=int(q_cfg.get("batch_size", 32)),
+        target_update=int(q_cfg.get("target_update", 100)),
+        callbacks=[_SyncModelHUDCallback(env.game)],
+        stop_fn=lambda: bool(getattr(env.game, "exit", False)) or (render and getattr(env.game, "main", -1) == 0),
         on_episode_fn=lambda ep, _r, _e: setattr(env.game, "generation", ep),
     )
     return trainer.train()
@@ -77,4 +101,4 @@ def train_dqn(
 
 if __name__ == "__main__":
     model = train_dqn(episodes=50, render=False)
-    save_model(model, None, "qlearning_flappy_ghost.pth")
+    save_model(model, "qlearning_flappy_ghost.pyforge")
